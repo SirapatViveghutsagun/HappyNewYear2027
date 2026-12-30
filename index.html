@@ -207,7 +207,7 @@
   </div>
 
   <div class="unlock-ui" id="unlockUi">
-    <div class="unlock-msg" id="unlockMsg">แตะที่หน้าจอเพื่อเปิด 2027 ✨</div>
+    <div class="unlock-msg" id="unlockMsg">แตะที่หน้าจอเพื่อเปิดซอง 2027 💌</div>
     <div class="tap-dots" id="tapDots">
       <span class="tap-dot"></span>
       <span class="tap-dot"></span>
@@ -247,14 +247,14 @@
       let unlocked = false;
       let revealProgress = 0; // 0 -> 1 after unlock
       let orbPulse = 0;
-      let bloom = 0; // 0 (tight bud) -> 1 (full bloom)
+      let openAmt = 0; // 0 (closed) -> 1 (open envelope)
 
       const TAP_PROMPTS = [
-        'แตะที่หน้าจอเพื่อเปิด 2027 ✨',
-        'ดอกไม้เริ่มแย้มแล้ว แตะอีกนะ...',
-        'กลีบกำลังบานขึ้นเรื่อยๆ ✨',
-        'เกือบบานเต็มที่แล้ว อีกนิดเดียว!',
-        'ครั้งสุดท้ายแล้ว กดเปิดเลย! 🎆',
+        'แตะที่หน้าจอเพื่อเปิดซอง 2027 💌',
+        'ซองเริ่มขยับแล้ว แตะอีกนะ...',
+        'ผนึกกำลังเปิดออกแล้ว ✨',
+        'ข้อความข้างในกำลังโผล่ออกมา!',
+        'ครั้งสุดท้ายแล้ว กดเปิดอ่านเลย! 🎆',
       ];
 
       // Toggle code overlay
@@ -292,7 +292,6 @@
         canvas.height = Math.floor(H * DPR);
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         rebuildTextTargets();
-        rebuildRosePoints();
       }
 
       // Code characters used to build the 3D text, orb, and fireworks
@@ -306,82 +305,18 @@
         ['#e056fd', '#ff4d8d', '#ff9ebb', '#ffffff'], // Orchid Pink
       ];
 
-      // 3D Blooming Rose points (shown before unlock, inspired by kinet.dev)
-      let roseParts = [];
-      let roseBaseR = 90;
-      function rebuildRosePoints() {
-        roseBaseR = Math.min(W, H) * (W < 600 ? 0.165 : 0.145);
-        roseParts = [];
-
-        // 1. Rose petals in 4 concentric layers
-        const layerCounts = [4, 5, 6, 7];
-        layerCounts.forEach((nPetals, layer) => {
-          const angleOffset = layer * 0.65;
-          for (let p = 0; p < nPetals; p++) {
-            const baseAngle = angleOffset + (p / nPetals) * Math.PI * 2;
-            for (let ui = 1; ui <= 5; ui++) {
-              const u = ui / 5; // 0.2 .. 1.0
-              for (let vi = -2; vi <= 2; vi++) {
-                const v = vi / 2; // -1 .. 1
-                if (Math.abs(v) > 0.7 && u < 0.3) continue;
-                roseParts.push({
-                  kind: 'petal',
-                  layer,
-                  baseAngle,
-                  u,
-                  v,
-                  charIdx: (layer * 13 + p * 7 + ui * 3 + vi + 10) % CODE_CHARS.length,
-                });
-              }
-            }
-          }
-        });
-
-        // 2. Green stem
-        const stemSteps = 20;
-        for (let i = 0; i <= stemSteps; i++) {
-          const s = i / stemSteps;
-          const sy = s * roseBaseR * 1.75;
-          const sx = Math.sin(s * Math.PI) * roseBaseR * 0.06;
-          for (let w = -1; w <= 1; w++) {
-            roseParts.push({
-              kind: 'stem',
-              ox: sx + w * 2.6,
-              oy: sy,
-              oz: (w === 0 ? 2 : 0),
-              shade: w === 0 ? 44 : 32,
-              charIdx: (i * 5 + w + 3) % CODE_CHARS.length,
-            });
-          }
+      // Helper to sample 3D line segments into code points (for 3D Envelope)
+      function pushEnvLine(arr, x1, y1, z1, x2, y2, z2, steps, color) {
+        for (let i = 0; i <= steps; i++) {
+          const f = i / steps;
+          arr.push({
+            x: x1 + (x2 - x1) * f,
+            y: y1 + (y2 - y1) * f,
+            z: z1 + (z2 - z1) * f,
+            color,
+            idx: i,
+          });
         }
-
-        // 3. Green leaves (left & right)
-        const leafConfigs = [
-          { yRatio: 0.72, dir: -1, angleY: -0.35, size: 0.56 },
-          { yRatio: 1.08, dir: 1, angleY: 0.4, size: 0.64 },
-        ];
-        leafConfigs.forEach((lc, li) => {
-          const attachY = roseBaseR * lc.yRatio;
-          for (let lu = 1; lu <= 6; lu++) {
-            const u = lu / 6;
-            const halfW = Math.sin(u * Math.PI) * 0.42;
-            const span = Math.round(halfW * 5);
-            for (let lv = -span; lv <= span; lv++) {
-              const v = span === 0 ? 0 : lv / 2.5;
-              const lx = lc.dir * u * roseBaseR * lc.size;
-              const ly = attachY - u * roseBaseR * 0.22 + Math.abs(v) * 6;
-              const lz = v * roseBaseR * 0.22 + Math.sin(lc.angleY) * lx * 0.35;
-              roseParts.push({
-                kind: 'leaf',
-                ox: lx,
-                oy: ly,
-                oz: lz,
-                shade: lv === 0 ? 46 : 36,
-                charIdx: (li * 11 + lu * 4 + lv + 9) % CODE_CHARS.length,
-              });
-            }
-          }
-        });
       }
 
       // 3D Text sampling via offscreen canvas
@@ -695,75 +630,59 @@
         const projFov = 680;
         const charStep = Math.floor(t * 6);
 
-        // 4A. Pre-unlock 3D Blooming Code Rose
+        // 4A. Pre-unlock 3D Code Envelope
         if (!unlocked) {
           orbPulse *= 0.90;
-          const targetBloom = Math.min(1, taps / (REQUIRED_TAPS - 1));
-          bloom += (targetBloom - bloom) * 0.08;
+          openAmt += (Math.min(1, taps / (REQUIRED_TAPS - 1)) - openAmt) * 0.08;
 
-          const roseAngleY = t * (0.45 + taps * 0.14);
-          const roseTiltX = 0.34 + Math.sin(t * 0.65) * 0.07;
-          const cosRY = Math.cos(roseAngleY), sinRY = Math.sin(roseAngleY);
-          const cosRX = Math.cos(roseTiltX), sinRX = Math.sin(roseTiltX);
-          const expand = 1 + orbPulse * 0.12;
-          const roseCenterY = H * 0.39;
+          const ew = Math.min(W * 0.56, 220);
+          const eh = ew * 0.66;
+          const hw = ew / 2;
+          const hh = eh / 2;
+          const envPts = [];
 
-          const projected = [];
-          for (let i = 0; i < roseParts.length; i++) {
-            const pt = roseParts[i];
-            let x0, y0, z0, hue, sat, light;
+          // Envelope outer frame
+          pushEnvLine(envPts, -hw, -hh, 0, hw, -hh, 0, 18, '#ff4d8d');
+          pushEnvLine(envPts, hw, -hh, 0, hw, hh, 0, 12, '#ff4d8d');
+          pushEnvLine(envPts, hw, hh, 0, -hw, hh, 0, 18, '#ff4d8d');
+          pushEnvLine(envPts, -hw, hh, 0, -hw, -hh, 0, 12, '#ff4d8d');
+          // Front diagonal folds
+          pushEnvLine(envPts, -hw, hh, 2, 0, 6, 2, 12, '#ff75a0');
+          pushEnvLine(envPts, hw, hh, 2, 0, 6, 2, 12, '#ff75a0');
 
-            if (pt.kind === 'petal') {
-              const flare = (0.20 + pt.layer * 0.23) * (0.28 + 0.92 * bloom);
-              const r = roseBaseR * (0.20 + pt.u * flare) * expand;
-              const curl = pt.u > 0.72 ? (pt.u - 0.72) * 0.45 * bloom : 0;
-              const theta = pt.baseAngle + pt.v * (0.34 + 0.12 * bloom) / (0.65 + pt.layer * 0.22);
+          // Top hinged flap (rotates open upward with each tap)
+          const flapAngle = openAmt * Math.PI * 0.88;
+          const tipY = -hh + Math.cos(flapAngle) * (hh * 0.92);
+          const tipZ = Math.sin(flapAngle) * (hh * 0.92);
+          pushEnvLine(envPts, -hw, -hh, 2, 0, tipY, tipZ, 14, '#ff85b3');
+          pushEnvLine(envPts, hw, -hh, 2, 0, tipY, tipZ, 14, '#ff85b3');
 
-              x0 = Math.cos(theta) * (r + curl * roseBaseR * 0.22);
-              z0 = Math.sin(theta) * (r + curl * roseBaseR * 0.22);
-              // Pointing upward (-Y), cupping slightly with v^2
-              y0 = -roseBaseR * (0.88 * pt.u * Math.cos(flare * 0.58) - 0.06 * pt.layer - pt.v * pt.v * 0.08);
-
-              hue = 334 + pt.layer * 2;
-              sat = 92;
-              light = 44 + pt.layer * 5 + pt.u * 14 + orbPulse * 14;
-            } else {
-              x0 = pt.ox * expand;
-              y0 = pt.oy * expand;
-              z0 = pt.oz * expand;
-              hue = 142;
-              sat = 64;
-              light = pt.shade + orbPulse * 8;
-            }
-
-            // Rotate Y then X
-            const x1 = x0 * cosRY - z0 * sinRY;
-            const z1 = x0 * sinRY + z0 * cosRY;
-            const y2 = y0 * cosRX - z1 * sinRX;
-            const z2 = y0 * sinRX + z1 * cosRX;
-
-            const scale = projFov / (projFov + z2);
-            projected.push({
-              px: cx + x1 * scale,
-              py: roseCenterY + y2 * scale,
-              z2,
-              hue,
-              sat,
-              light,
-              ch: CODE_CHARS[(pt.charIdx + (i % 9 === 0 ? charStep : 0)) % CODE_CHARS.length],
-            });
+          // Peeking golden-pink card inside as it opens
+          if (openAmt > 0.12) {
+            const lift = openAmt * hh * 0.72;
+            pushEnvLine(envPts, -hw * 0.72, -hh * 0.2 - lift, -4, hw * 0.72, -hh * 0.2 - lift, -4, 14, '#ffd166');
+            pushEnvLine(envPts, -hw * 0.72, -hh * 0.2 - lift, -4, -hw * 0.72, hh * 0.5 - lift, -4, 8, '#ffd166');
+            pushEnvLine(envPts, hw * 0.72, -hh * 0.2 - lift, -4, hw * 0.72, hh * 0.5 - lift, -4, 8, '#ffd166');
           }
 
-          // Back-to-front depth sort for clean 3D petal overlap
-          projected.sort((a, b) => b.z2 - a.z2);
+          const ay = Math.sin(t * 0.85) * 0.35;
+          const ax = Math.cos(t * 0.6) * 0.12 + 0.14;
+          const cosY = Math.cos(ay), sinY = Math.sin(ay);
+          const cosX = Math.cos(ax), sinX = Math.sin(ax);
+          const sc = 1 + orbPulse * 0.12;
+          const envCenterY = H * 0.44;
 
-          ctx.font = `bold ${W < 600 ? 9.5 : 11}px ui-monospace, monospace`;
-          for (let i = 0; i < projected.length; i++) {
-            const pr = projected[i];
-            const depthAlpha = Math.max(0.32, Math.min(1, 0.85 - pr.z2 * 0.0035));
-            ctx.globalAlpha = depthAlpha;
-            ctx.fillStyle = `hsl(${pr.hue}, ${pr.sat}%, ${Math.min(82, pr.light)}%)`;
-            ctx.fillText(pr.ch, pr.px, pr.py);
+          ctx.font = `bold ${W < 600 ? 10.5 : 11.5}px ui-monospace, monospace`;
+          for (let i = 0; i < envPts.length; i++) {
+            const p = envPts[i];
+            const x1 = p.x * sc * cosY - p.z * sc * sinY;
+            const z1 = p.x * sc * sinY + p.z * sc * cosY;
+            const y2 = p.y * sc * cosX - z1 * sinX;
+            const z2 = p.y * sc * sinX + z1 * cosX;
+            const scale = projFov / (projFov + z2);
+            ctx.globalAlpha = Math.max(0.35, 0.9 - z2 * 0.002);
+            ctx.fillStyle = p.color;
+            ctx.fillText(CODE_CHARS[(p.idx + charStep) % CODE_CHARS.length], cx + x1 * scale, envCenterY + y2 * scale);
           }
         }
 
