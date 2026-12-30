@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Happy New Year 2027</title>
+  <style>
+    :root {
+      --bg: #050508;
+      --fg: #d4d4d8;
+      --muted: #6b7280;
+      --gold: #ffd166;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* Bottom code panel inspired by kinet.dev style */
+    .code-overlay {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 14px 18px 16px;
+      background: linear-gradient(to top, rgba(5, 5, 8, 0.96) 55%, rgba(5, 5, 8, 0.72) 85%, transparent);
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      z-index: 10;
+    }
+
+    .code-overlay.hidden {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 680px;
+      margin: 0 auto 8px;
+      font-size: 12px;
+      color: #a1a1aa;
+      letter-spacing: 0.04em;
+    }
+
+    .code-block {
+      max-width: 680px;
+      margin: 0 auto;
+      font-size: clamp(9.5px, 2.1vw, 12px);
+      line-height: 1.48;
+      white-space: pre;
+      overflow: hidden;
+      color: #9ca3af;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, #000 22%, #000 82%, rgba(0,0,0,0.35) 100%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, #000 22%, #000 82%, rgba(0,0,0,0.35) 100%);
+    }
+
+    .ln { color: #3f3f46; display: inline-block; width: 32px; }
+    .kw { color: #c084fc; }
+    .fn { color: #60a5fa; }
+    .str { color: #fbbf24; }
+    .num { color: #f472b6; }
+    .op { color: #94a3b8; }
+    .cm { color: #52525b; }
+
+    /* Subtle top-right controls */
+    .controls {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 209, 102, 0.45);
+      color: #fff;
+    }
+
+    .hint {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.35);
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 0.6s ease;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div class="hint" id="hint">tap anywhere for fireworks</div>
+
+  <div class="controls">
+    <button class="btn" id="toggleCodeBtn" type="button">Code: ON</button>
+  </div>
+
+  <div class="code-overlay" id="codeOverlay">
+    <div class="code-header">
+      <span>new_year_2027.py</span>
+      <span id="fpsLabel">60 fps</span>
+    </div>
+    <div class="code-block" id="codeBlock"></div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const codeOverlay = document.getElementById('codeOverlay');
+      const codeBlock = document.getElementById('codeBlock');
+      const toggleCodeBtn = document.getElementById('toggleCodeBtn');
+      const fpsLabel = document.getElementById('fpsLabel');
+      const hintEl = document.getElementById('hint');
+
+      // Toggle code overlay
+      let showCode = true;
+      toggleCodeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showCode = !showCode;
+        codeOverlay.classList.toggle('hidden', !showCode);
+        toggleCodeBtn.textContent = showCode ? 'Code: ON' : 'Code: OFF';
+      });
+
+      // Render syntax-highlighted Python code snippet at the bottom
+      const codeLines = [
+        [2026, `<span class="kw">with</span> mp.<span class="fn">Pool</span>(processes=workers) <span class="kw">as</span> pool:`],
+        [2027, `    <span class="kw">for</span> idx, frame <span class="kw">in</span> <span class="fn">enumerate</span>(pool.<span class="fn">imap</span>(render_ascii_3d, range(TOTAL_FRAMES))):`],
+        [2028, `        wish <span class="op">=</span> <span class="str">"Happy New Year 2027"</span>`],
+        [2029, `        burst <span class="op">=</span> <span class="fn">spawn_firework_3d</span>(palette<span class="op">=</span>[<span class="str">"#ffd166"</span>, <span class="str">"#ff5e7e"</span>, <span class="str">"#64dfdf"</span>])`],
+        [2030, `        <span class="kw">for</span> p <span class="kw">in</span> <span class="fn">project_points</span>(wish, tilt_x, tilt_y, z_depth):`],
+        [2031, `            glyph <span class="op">=</span> CODE_TOKENS[(p.idx <span class="op">+</span> idx) <span class="op">%</span> <span class="fn">len</span>(CODE_TOKENS)]`],
+        [2032, `            canvas.<span class="fn">draw_char</span>(p.x, p.y, glyph, rgb<span class="op">=</span>p.shade)`],
+        [2033, `        <span class="fn">print</span>(<span class="str">f"Frame {idx+1:3d} | Wishing you joy, health &amp; bright days ahead"</span>)`],
+      ];
+
+      codeBlock.innerHTML = codeLines
+        .map(([num, html]) => `<span class="ln">${num}</span> ${html}`)
+        .join('\n');
+
+      // Resize handling
+      let W = 0, H = 0, DPR = 1;
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        rebuildTextTargets();
+      }
+
+      // Code characters used to build the 3D text and fireworks
+      const CODE_CHARS = 'defwish2027*+#@=<>(){}[]:;.,joyhope'.split('');
+      const ASCII_RAMP = ' .:-=+*#%@';
+
+      // Palettes for fireworks
+      const PALETTES = [
+        ['#ffd166', '#ffe8a3', '#ff9f1c', '#ffffff'], // Champagne Gold
+        ['#ff5e7e', '#ff8fab', '#ffd166', '#fff0f3'], // Rose & Gold
+        ['#64dfdf', '#80ffdb', '#ffd166', '#e0fbfc'], // Cyan & Starlight
+        ['#c77dff', '#e0aaff', '#ff9ebb', '#ffffff'], // Violet & Pink
+      ];
+
+      // 3D Text sampling via offscreen canvas
+      let textPoints = [];
+      function sampleTextPoints(lines, fontSize, yCenterRatio) {
+        const off = document.createElement('canvas');
+        const octx = off.getContext('2d');
+        const maxWidth = Math.min(W * 0.9, 900);
+        off.width = Math.ceil(maxWidth);
+        off.height = Math.ceil(fontSize * (lines.length * 1.45 + 0.6));
+
+        octx.fillStyle = '#000';
+        octx.fillRect(0, 0, off.width, off.height);
+        octx.fillStyle = '#fff';
+        octx.textAlign = 'center';
+        octx.textBaseline = 'middle';
+        octx.font = `900 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+
+        const lineHeight = fontSize * 1.18;
+        const startY = off.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+        lines.forEach((line, i) => {
+          octx.fillText(line, off.width / 2, startY + i * lineHeight);
+        });
+
+        const img = octx.getImageData(0, 0, off.width, off.height).data;
+        const step = Math.max(4, Math.round(fontSize / 15));
+        const pts = [];
+
+        for (let y = 0; y < off.height; y += step) {
+          for (let x = 0; x < off.width; x += step) {
+            const idx = (y * off.width + x) * 4;
+            const lum = img[idx];
+            if (lum > 90) {
+              // Create subtle 3D depth layers for thickness
+              const layers = 2;
+              for (let l = 0; l < layers; l++) {
+                pts.push({
+                  ox: x - off.width / 2,
+                  oy: y - off.height / 2 + (yCenterRatio - 0.5) * H,
+                  oz: (l - 0.5) * 14,
+                  lum: lum / 255,
+                  charIdx: (x * 7 + y * 13 + l * 5) % CODE_CHARS.length,
+                  phase: Math.random() * Math.PI * 2,
+                });
+              }
+            }
+          }
+        }
+        return pts;
+      }
+
+      let subtitleY = 0;
+      function rebuildTextTargets() {
+        const isNarrow = W < 600;
+        const mainSize = isNarrow ? Math.max(36, Math.min(58, W * 0.125)) : Math.max(54, Math.min(84, W * 0.085));
+        const yearSize = mainSize * 1.25;
+
+        const topLines = isNarrow ? ['HAPPY', 'NEW YEAR'] : ['HAPPY NEW YEAR'];
+        const topPts = sampleTextPoints(topLines, mainSize, isNarrow ? 0.30 : 0.33);
+        const yearPts = sampleTextPoints(['2027'], yearSize, isNarrow ? 0.51 : 0.49);
+
+        topPts.forEach(p => { p.group = 'greeting'; });
+        yearPts.forEach(p => { p.group = 'year'; });
+
+        textPoints = topPts.concat(yearPts);
+        subtitleY = isNarrow ? H * 0.63 : H * 0.62;
+      }
+
+      // Ambient background stars / embers
+      const stars = Array.from({ length: 85 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        z: 0.3 + Math.random() * 0.7,
+        speed: 0.00015 + Math.random() * 0.00035,
+        phase: Math.random() * Math.PI * 2,
+        char: CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)],
+        color: Math.random() < 0.7 ? '#ffd166' : '#94a3b8',
+      }));
+
+      // 3D Fireworks
+      const rockets = [];
+      const sparks = [];
+
+      function launchRocket(targetX, targetY) {
+        const x = targetX !== undefined ? targetX : (W * (0.18 + Math.random() * 0.64));
+        const y = H * 0.85;
+        const destY = targetY !== undefined ? targetY : (H * (0.14 + Math.random() * 0.34));
+        const palette = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+        rockets.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 1.2,
+          vy: -(Math.sqrt(Math.max(60, (y - destY) * 0.24)) + 1.5),
+          destY,
+          palette,
+          trail: [],
+        });
+      }
+
+      function explodeRocket(r) {
+        const count = W < 600 ? 75 : 110;
+        const baseSpeed = W < 600 ? 3.2 : 4.4;
+        for (let i = 0; i < count; i++) {
+          // Uniform spherical 3D distribution
+          const u = Math.random();
+          const v = Math.random();
+          const theta = 2 * Math.PI * u;
+          const phi = Math.acos(2 * v - 1);
+          const speed = baseSpeed * (0.45 + Math.random() * 0.75);
+
+          sparks.push({
+            x: r.x,
+            y: r.y,
+            z: 0,
+            vx: Math.sin(phi) * Math.cos(theta) * speed,
+            vy: Math.sin(phi) * Math.sin(theta) * speed,
+            vz: Math.cos(phi) * speed,
+            life: 1,
+            decay: 0.011 + Math.random() * 0.012,
+            color: r.palette[Math.floor(Math.random() * r.palette.length)],
+            char: CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)],
+            size: 10 + Math.random() * 5,
+          });
+        }
+      }
+
+      // Pointer interaction (gentle 3D tilt + tap to launch firework)
+      let pointerX = 0, pointerY = 0;
+      let targetTiltX = 0, targetTiltY = 0;
+      let tiltX = 0, tiltY = 0;
+
+      window.addEventListener('pointermove', (e) => {
+        pointerX = (e.clientX / W - 0.5) * 2;
+        pointerY = (e.clientY / H - 0.5) * 2;
+        targetTiltY = pointerX * 0.28;
+        targetTiltX = -pointerY * 0.18;
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        hintEl.style.opacity = '0';
+        launchRocket(e.clientX, e.clientY);
+      });
+
+      // FPS counter
+      let frames = 0;
+      let lastFpsTime = performance.now();
+      let lastAutoFire = 0;
+      let t = 0;
+
+      // Initial celebratory burst
+      window.addEventListener('resize', resize);
+      resize();
+      setTimeout(() => launchRocket(W * 0.28, H * 0.22), 200);
+      setTimeout(() => launchRocket(W * 0.72, H * 0.24), 550);
+
+      function render(now) {
+        requestAnimationFrame(render);
+        t += 0.016;
+
+        // FPS update
+        frames++;
+        if (now - lastFpsTime >= 600) {
+          const fps = Math.round((frames * 1000) / (now - lastFpsTime));
+          fpsLabel.textContent = `${fps} fps`;
+          frames = 0;
+          lastFpsTime = now;
+        }
+
+        // Auto-launch fireworks periodically
+        if (now - lastAutoFire > 1450) {
+          launchRocket();
+          if (Math.random() < 0.35) {
+            setTimeout(() => launchRocket(), 260);
+          }
+          lastAutoFire = now;
+        }
+
+        // Smooth camera tilt (combines subtle auto-sway + pointer)
+        const autoY = Math.sin(t * 0.55) * 0.16;
+        const autoX = Math.cos(t * 0.42) * 0.07;
+        tiltY += ((autoY + targetTiltY) - tiltY) * 0.06;
+        tiltX += ((autoX + targetTiltX) - tiltX) * 0.06;
+
+        // Clear frame with slight trail fade
+        ctx.fillStyle = 'rgba(5, 5, 8, 0.38)';
+        ctx.fillRect(0, 0, W, H);
+
+        // 1. Ambient stars / drifting code embers
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const s of stars) {
+          s.y -= s.speed;
+          if (s.y < -0.05) {
+            s.y = 1.05;
+            s.x = Math.random();
+          }
+          const twinkle = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.2 + s.phase));
+          ctx.globalAlpha = twinkle * s.z;
+          ctx.fillStyle = s.color;
+          ctx.font = `${Math.round(9 + s.z * 4)}px ui-monospace, monospace`;
+          ctx.fillText(s.char, s.x * W, s.y * H);
+        }
+
+        // 2. Rockets
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          r.trail.push({ x: r.x, y: r.y });
+          if (r.trail.length > 8) r.trail.shift();
+
+          r.x += r.vx;
+          r.y += r.vy;
+          r.vy += 0.11; // gravity
+
+          for (let j = 0; j < r.trail.length; j++) {
+            const tp = r.trail[j];
+            ctx.globalAlpha = (j / r.trail.length) * 0.65;
+            ctx.fillStyle = r.palette[0];
+            ctx.font = '11px ui-monospace, monospace';
+            ctx.fillText('*', tp.x, tp.y);
+          }
+
+          if (r.vy >= -0.8 || r.y <= r.destY) {
+            explodeRocket(r);
+            rockets.splice(i, 1);
+          }
+        }
+
+        // 3. Firework 3D sparks (rendered as code characters)
+        const fov = 420;
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const sp = sparks[i];
+          sp.x += sp.vx;
+          sp.y += sp.vy;
+          sp.z += sp.vz;
+          sp.vx *= 0.965;
+          sp.vy = sp.vy * 0.965 + 0.055; // gravity
+          sp.vz *= 0.965;
+          sp.life -= sp.decay;
+
+          if (sp.life <= 0) {
+            sparks.splice(i, 1);
+            continue;
+          }
+
+          const scale = fov / Math.max(80, fov + sp.z);
+          const sx = sp.x;
+          const sy = sp.y;
+          const twinkle = sp.life < 0.35 ? (Math.sin(t * 25 + i) > 0 ? 1 : 0.3) : 1;
+
+          ctx.globalAlpha = Math.max(0, sp.life * twinkle);
+          ctx.fillStyle = sp.color;
+          ctx.font = `bold ${Math.max(8, Math.round(sp.size * scale))}px ui-monospace, monospace`;
+          ctx.fillText(sp.char, sx, sy);
+        }
+
+        // 4. 3D ASCII / Code-art "HAPPY NEW YEAR 2027"
+        const cosY = Math.cos(tiltY), sinY = Math.sin(tiltY);
+        const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
+        const cx = W / 2;
+        const cy = H / 2;
+        const projFov = 680;
+        const charStep = Math.floor(t * 6);
+        const fontSize = W < 600 ? 9 : 11;
+        ctx.font = `bold ${fontSize}px ui-monospace, monospace`;
+
+        for (let i = 0; i < textPoints.length; i++) {
+          const p = textPoints[i];
+
+          // Gentle floating wave per point
+          const waveZ = Math.sin(t * 1.8 + p.ox * 0.015 + p.phase * 0.2) * 5;
+          const x0 = p.ox;
+          const y0 = p.oy;
+          const z0 = p.oz + waveZ;
+
+          // Rotate Y then X
+          const x1 = x0 * cosY - z0 * sinY;
+          const z1 = x0 * sinY + z0 * cosY;
+          const y2 = y0 * cosX - z1 * sinX;
+          const z2 = y0 * sinX + z1 * cosX;
+
+          const scale = projFov / (projFov + z2);
+          const px = cx + x1 * scale;
+          const py = cy + y2 * scale;
+
+          // Depth + shimmer shading
+          const shimmer = 0.72 + 0.28 * Math.sin(t * 2.6 + p.ox * 0.02 + p.oy * 0.02);
+          const depthAlpha = Math.max(0.35, Math.min(1, 0.85 - z2 * 0.008));
+          ctx.globalAlpha = depthAlpha * shimmer;
+
+          if (p.group === 'year') {
+            // Warm gold-to-amber gradient across 2027
+            const hue = 40 + Math.sin(t * 1.2 + p.ox * 0.012) * 12;
+            const light = 62 + Math.sin(t * 2.4 + p.ox * 0.02) * 14;
+            ctx.fillStyle = `hsl(${hue}, 96%, ${light}%)`;
+          } else {
+            // Soft pearl / rose-champagne gradient for HAPPY NEW YEAR
+            const hue = 345 + Math.sin(t * 0.9 + p.ox * 0.008) * 35;
+            const light = 78 + shimmer * 14;
+            ctx.fillStyle = `hsl(${hue}, 85%, ${light}%)`;
+          }
+
+          const ch = CODE_CHARS[(p.charIdx + (i % 7 === 0 ? charStep : 0)) % CODE_CHARS.length];
+          ctx.fillText(ch, px, py);
+        }
+
+        // 5. Subtle warm subtitle below 2027
+        ctx.globalAlpha = 0.72 + 0.15 * Math.sin(t * 1.5);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = `${W < 600 ? 12 : 14}px ui-monospace, monospace`;
+        ctx.fillText('Wishing you a bright & joyful 2027', cx, subtitleY);
+
+        ctx.globalAlpha = 1;
+      }
+
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
