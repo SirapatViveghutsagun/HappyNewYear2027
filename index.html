@@ -729,15 +729,53 @@
             ctx.fillText(ch, px, py);
           }
 
-          // 5. Subtitle fades in after the wave finishes
-          const subAlpha = Math.max(0, Math.min(1, (revealProgress - 0.72) / 0.28));
-          if (subAlpha > 0) {
-            ctx.globalAlpha = (0.78 + 0.14 * Math.sin(t * 1.5)) * subAlpha;
-            ctx.fillStyle = '#f9a8d4';
+          // 5. Subtitle with code-decode typewriter reveal & soft pink glow
+          const subProgress = Math.max(0, Math.min(1, (revealProgress - 0.68) / 0.32));
+          if (subProgress > 0) {
             const subFontSize = W < 600 ? 11.5 : 14;
+            const wishLines = [
+              'May 2027 treat you gently,',
+              'and bring you everything that makes you smile.',
+            ];
+            const totalChars = wishLines[0].length + wishLines[1].length;
+            const revealedCount = subProgress * (totalChars + 8);
+            const scramblePool = '*+#.:=<>01';
+
             ctx.font = `${subFontSize}px ui-monospace, monospace`;
-            ctx.fillText('May 2027 treat you gently,', cx, subtitleY);
-            ctx.fillText('and bring you everything that makes you smile.', cx, subtitleY + subFontSize * 1.55);
+            ctx.shadowColor = 'rgba(255, 77, 141, 0.55)';
+            ctx.shadowBlur = 10;
+
+            let globalIdx = 0;
+            wishLines.forEach((line, li) => {
+              const charW = subFontSize * 0.62;
+              const startX = cx - ((line.length - 1) * charW) / 2;
+              const lineY = subtitleY + li * (subFontSize * 1.6);
+
+              for (let ci = 0; ci < line.length; ci++) {
+                const ch = line[ci];
+                const delta = revealedCount - globalIdx;
+                globalIdx++;
+
+                if (delta <= 0) continue;
+
+                let displayChar = ch;
+                let charAlpha = 0.85 + 0.15 * Math.sin(t * 2.2 + ci * 0.25);
+
+                if (delta < 3 && ch !== ' ') {
+                  // Decoding flicker from code symbols into the real letter
+                  displayChar = scramblePool[(Math.floor(t * 28) + ci) % scramblePool.length];
+                  ctx.fillStyle = '#ff4d8d';
+                  charAlpha = 0.95;
+                } else {
+                  ctx.fillStyle = '#fbcfe8';
+                }
+
+                ctx.globalAlpha = charAlpha * Math.min(1, delta);
+                ctx.fillText(displayChar, startX + ci * charW, lineY);
+              }
+            });
+
+            ctx.shadowBlur = 0;
           }
         }
 
