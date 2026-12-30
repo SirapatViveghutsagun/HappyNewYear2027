@@ -359,15 +359,15 @@
             const lum = img[idx];
             if (lum > 90) {
               const layers = 2;
+              const lineIdx = Math.min(lines.length - 1, Math.floor((y / off.height) * lines.length));
               for (let l = 0; l < layers; l++) {
                 pts.push({
                   ox: x - off.width / 2,
                   oy: y - off.height / 2 + (yCenterRatio - 0.5) * H,
                   oz: (l - 0.5) * 14,
-                  // Random scatter start position for unlock burst
-                  sx: (Math.random() - 0.5) * W * 0.9,
-                  sy: (Math.random() - 0.5) * H * 0.7,
-                  sz: (Math.random() - 0.5) * 260,
+                  nx: x / off.width,
+                  lineIdx,
+                  revealDelay: 0,
                   charIdx: (x * 7 + y * 13 + l * 5) % CODE_CHARS.length,
                   phase: Math.random() * Math.PI * 2,
                 });
@@ -409,8 +409,14 @@
         const topPts = sampleTextPoints(topLines, mainSize, topYRatio);
         const yearPts = sampleTextPoints(['2027'], yearSize, yearYRatio);
 
-        topPts.forEach(p => { p.group = 'greeting'; });
-        yearPts.forEach(p => { p.group = 'year'; });
+        topPts.forEach(p => {
+          p.group = 'greeting';
+          p.revealDelay = p.lineIdx * 0.24 + p.nx * 0.26;
+        });
+        yearPts.forEach(p => {
+          p.group = 'year';
+          p.revealDelay = (isPhone ? 0.50 : 0.34) + p.nx * 0.26;
+        });
 
         textPoints = topPts.concat(yearPts);
       }
@@ -671,11 +677,9 @@
           ctx.fillText(taps === 0 ? '2027' : `${REQUIRED_TAPS - taps}`, cx, orbCenterY);
         }
 
-        // 4B. Unlocked 3D ASCII / Code-art "HAPPY NEW YEAR 2027"
+        // 4B. Unlocked 3D ASCII / Code-art "HAPPY NEW YEAR 2027" (Wave Reveal)
         if (unlocked) {
-          revealProgress = Math.min(1, revealProgress + 0.028);
-          // Smooth cubic ease-out
-          const ease = 1 - Math.pow(1 - revealProgress, 3);
+          revealProgress = Math.min(1, revealProgress + 0.0095);
 
           const cosY = Math.cos(tiltY), sinY = Math.sin(tiltY);
           const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
@@ -684,12 +688,16 @@
 
           for (let i = 0; i < textPoints.length; i++) {
             const p = textPoints[i];
+            const localP = Math.max(0, Math.min(1, (revealProgress - p.revealDelay) / 0.22));
+            if (localP <= 0) continue;
+
+            const ease = 1 - Math.pow(1 - localP, 3);
+            const wavePop = Math.sin(localP * Math.PI);
             const waveZ = Math.sin(t * 1.8 + p.ox * 0.015 + p.phase * 0.2) * 5;
 
-            // Interpolate from scattered explosion to crisp 3D text
-            const x0 = p.sx + (p.ox - p.sx) * ease;
-            const y0 = p.sy + (p.oy - p.sy) * ease;
-            const z0 = p.sz + ((p.oz + waveZ) - p.sz) * ease;
+            const x0 = p.ox;
+            const y0 = p.oy - wavePop * 20;
+            const z0 = p.oz + waveZ - wavePop * 58;
 
             const x1 = x0 * cosY - z0 * sinY;
             const z1 = x0 * sinY + z0 * cosY;
@@ -702,17 +710,18 @@
 
             const shimmer = 0.76 + 0.24 * Math.sin(t * 2.6 + p.ox * 0.02 + p.oy * 0.02);
             const depthAlpha = Math.max(0.38, Math.min(1, 0.88 - z2 * 0.008));
-            ctx.globalAlpha = depthAlpha * shimmer * Math.min(1, revealProgress * 1.6);
+            ctx.globalAlpha = depthAlpha * shimmer * ease;
 
+            const flash = wavePop * 22;
             if (p.group === 'year') {
               // Rich hot-pink / magenta-rose gradient for 2027 (not pale)
               const hue = 330 + Math.sin(t * 1.2 + p.ox * 0.012) * 14;
-              const light = 58 + Math.sin(t * 2.4 + p.ox * 0.02) * 10;
+              const light = Math.min(88, 58 + Math.sin(t * 2.4 + p.ox * 0.02) * 10 + flash);
               ctx.fillStyle = `hsl(${hue}, 94%, ${light}%)`;
             } else {
               // Vibrant rose-pink for HAPPY NEW YEAR (not too light)
               const hue = 338 + Math.sin(t * 0.9 + p.ox * 0.008) * 16;
-              const light = 62 + shimmer * 8;
+              const light = Math.min(90, 62 + shimmer * 8 + flash);
               ctx.fillStyle = `hsl(${hue}, 90%, ${light}%)`;
             }
 
@@ -720,11 +729,14 @@
             ctx.fillText(ch, px, py);
           }
 
-          // 5. Subtitle below 2027
-          ctx.globalAlpha = (0.76 + 0.14 * Math.sin(t * 1.5)) * ease;
-          ctx.fillStyle = '#f9a8d4';
-          ctx.font = `${W < 600 ? 12 : 14}px ui-monospace, monospace`;
-          ctx.fillText('Wishing you a bright & joyful 2027', cx, subtitleY);
+          // 5. Subtitle fades in after the wave finishes
+          const subAlpha = Math.max(0, Math.min(1, (revealProgress - 0.72) / 0.28));
+          if (subAlpha > 0) {
+            ctx.globalAlpha = (0.76 + 0.14 * Math.sin(t * 1.5)) * subAlpha;
+            ctx.fillStyle = '#f9a8d4';
+            ctx.font = `${W < 600 ? 12 : 14}px ui-monospace, monospace`;
+            ctx.fillText('Wishing you a bright & joyful 2027', cx, subtitleY);
+          }
         }
 
         ctx.globalAlpha = 1;
