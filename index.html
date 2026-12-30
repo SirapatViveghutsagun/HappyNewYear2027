@@ -732,10 +732,12 @@
           // 5. Subtitle fades in after the wave finishes
           const subAlpha = Math.max(0, Math.min(1, (revealProgress - 0.72) / 0.28));
           if (subAlpha > 0) {
-            ctx.globalAlpha = (0.76 + 0.14 * Math.sin(t * 1.5)) * subAlpha;
+            ctx.globalAlpha = (0.78 + 0.14 * Math.sin(t * 1.5)) * subAlpha;
             ctx.fillStyle = '#f9a8d4';
-            ctx.font = `${W < 600 ? 12 : 14}px ui-monospace, monospace`;
-            ctx.fillText('Wishing you a bright & joyful 2027', cx, subtitleY);
+            const subFontSize = W < 600 ? 11.5 : 14;
+            ctx.font = `${subFontSize}px ui-monospace, monospace`;
+            ctx.fillText('May 2027 treat you gently,', cx, subtitleY);
+            ctx.fillText('and bring you everything that makes you smile.', cx, subtitleY + subFontSize * 1.55);
           }
         }
 
