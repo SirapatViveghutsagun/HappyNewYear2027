@@ -195,10 +195,99 @@
     .hint.visible {
       opacity: 1;
     }
+
+    /* Stage 0: Intro Screen before the 3D Envelope */
+    .intro-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(18dvh + env(safe-area-inset-top)) 24px calc(12dvh + env(safe-area-inset-bottom));
+      text-align: center;
+      z-index: 30;
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+
+    .intro-screen.hidden {
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+    }
+
+    .intro-body {
+      max-width: 420px;
+      margin: auto 0;
+    }
+
+    .intro-tag {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: #ff85b3;
+      border: 1px solid rgba(255, 77, 141, 0.32);
+      background: rgba(255, 77, 141, 0.08);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .intro-title {
+      font-size: clamp(18px, 5vw, 24px);
+      line-height: 1.55;
+      color: #fce7f3;
+      font-weight: 600;
+      text-shadow: 0 0 18px rgba(255, 77, 141, 0.32);
+      margin-bottom: 10px;
+    }
+
+    .intro-sub {
+      font-size: clamp(12.5px, 3.4vw, 14.5px);
+      color: #a1a1aa;
+      letter-spacing: 0.02em;
+    }
+
+    .intro-btn {
+      background: linear-gradient(135deg, #ff4d8d, #e11d74);
+      color: #fff;
+      border: none;
+      font-family: inherit;
+      font-size: clamp(14px, 3.8vw, 15.5px);
+      font-weight: 600;
+      padding: 13px 28px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(255, 77, 141, 0.45);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      letter-spacing: 0.03em;
+    }
+
+    .intro-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 32px rgba(255, 77, 141, 0.65);
+    }
+
+    .intro-btn:active {
+      transform: scale(0.96);
+    }
+
+    .unlock-ui.hidden-init {
+      opacity: 0;
+    }
   </style>
 </head>
 <body>
   <canvas id="stage"></canvas>
+
+  <div class="intro-screen" id="introScreen">
+    <div class="intro-body">
+      <div class="intro-tag">2026 → 2027</div>
+      <div class="intro-title">มีอะไรเล็กๆ น้อยๆ<br />ส่งมาให้ก่อนขึ้นปีใหม่นะ ✨</div>
+      <div class="intro-sub">ลองเปิดดูสิ</div>
+    </div>
+    <button class="intro-btn" id="introBtn" type="button">เปิดดูเลย →</button>
+  </div>
 
   <div class="hint" id="hint">แตะตรงไหนก็ได้เพื่อจุดพลุเพิ่ม</div>
 
@@ -206,7 +295,7 @@
     <button class="btn" id="toggleCodeBtn" type="button">Code: ON</button>
   </div>
 
-  <div class="unlock-ui" id="unlockUi">
+  <div class="unlock-ui hidden-init" id="unlockUi">
     <div class="unlock-msg" id="unlockMsg">แตะที่หน้าจอเพื่อเปิดซอง 2027 💌</div>
     <div class="tap-dots" id="tapDots">
       <span class="tap-dot"></span>
@@ -240,8 +329,11 @@
       const unlockMsg = document.getElementById('unlockMsg');
       const tapCountEl = document.getElementById('tapCount');
       const tapDots = Array.from(document.querySelectorAll('#tapDots .tap-dot'));
+      const introScreen = document.getElementById('introScreen');
+      const introBtn = document.getElementById('introBtn');
 
-      // Tap-to-unlock state
+      // Stage 0 -> Stage 1 -> Stage 2 state
+      let introDone = false;
       const REQUIRED_TAPS = 5;
       let taps = 0;
       let unlocked = false;
@@ -485,7 +577,15 @@
         targetTiltX = -py * 0.16;
       });
 
+      introBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        introDone = true;
+        introScreen.classList.add('hidden');
+        unlockUi.classList.remove('hidden-init');
+      });
+
       canvas.addEventListener('pointerdown', (e) => {
+        if (!introDone) return;
         if (!unlocked) {
           taps++;
           orbPulse = 1.0;
@@ -631,7 +731,7 @@
         const charStep = Math.floor(t * 6);
 
         // 4A. Pre-unlock 3D Code Envelope
-        if (!unlocked) {
+        if (introDone && !unlocked) {
           orbPulse *= 0.90;
           openAmt += (Math.min(1, taps / (REQUIRED_TAPS - 1)) - openAmt) * 0.08;
 
