@@ -247,12 +247,13 @@
       let unlocked = false;
       let revealProgress = 0; // 0 -> 1 after unlock
       let orbPulse = 0;
+      let bloom = 0; // 0 (tight bud) -> 1 (full bloom)
 
       const TAP_PROMPTS = [
         'แตะที่หน้าจอเพื่อเปิด 2027 ✨',
-        'แตะต่ออีกนะ กำลังชาร์จพลัง...',
-        'ใกล้เข้ามาแล้ว แตะอีกนิด!',
-        'อีกแค่ 2 ครั้งเท่านั้น ✨',
+        'ดอกไม้เริ่มแย้มแล้ว แตะอีกนะ...',
+        'กลีบกำลังบานขึ้นเรื่อยๆ ✨',
+        'เกือบบานเต็มที่แล้ว อีกนิดเดียว!',
         'ครั้งสุดท้ายแล้ว กดเปิดเลย! 🎆',
       ];
 
@@ -291,7 +292,7 @@
         canvas.height = Math.floor(H * DPR);
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         rebuildTextTargets();
-        rebuildOrbPoints();
+        rebuildRosePoints();
       }
 
       // Code characters used to build the 3D text, orb, and fireworks
@@ -305,23 +306,82 @@
         ['#e056fd', '#ff4d8d', '#ff9ebb', '#ffffff'], // Orchid Pink
       ];
 
-      // 3D Orb points (shown before unlock)
-      let orbPoints = [];
-      function rebuildOrbPoints() {
-        const count = W < 600 ? 150 : 210;
-        const radius = Math.min(W, H) * (W < 600 ? 0.19 : 0.16);
-        orbPoints = [];
-        for (let i = 0; i < count; i++) {
-          // Fibonacci sphere distribution
-          const phi = Math.acos(1 - 2 * (i + 0.5) / count);
-          const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-          orbPoints.push({
-            ox: Math.sin(phi) * Math.cos(theta) * radius,
-            oy: Math.sin(phi) * Math.sin(theta) * radius,
-            oz: Math.cos(phi) * radius,
-            charIdx: i % CODE_CHARS.length,
-          });
+      // 3D Blooming Rose points (shown before unlock, inspired by kinet.dev)
+      let roseParts = [];
+      let roseBaseR = 90;
+      function rebuildRosePoints() {
+        roseBaseR = Math.min(W, H) * (W < 600 ? 0.165 : 0.145);
+        roseParts = [];
+
+        // 1. Rose petals in 4 concentric layers
+        const layerCounts = [4, 5, 6, 7];
+        layerCounts.forEach((nPetals, layer) => {
+          const angleOffset = layer * 0.65;
+          for (let p = 0; p < nPetals; p++) {
+            const baseAngle = angleOffset + (p / nPetals) * Math.PI * 2;
+            for (let ui = 1; ui <= 5; ui++) {
+              const u = ui / 5; // 0.2 .. 1.0
+              for (let vi = -2; vi <= 2; vi++) {
+                const v = vi / 2; // -1 .. 1
+                if (Math.abs(v) > 0.7 && u < 0.3) continue;
+                roseParts.push({
+                  kind: 'petal',
+                  layer,
+                  baseAngle,
+                  u,
+                  v,
+                  charIdx: (layer * 13 + p * 7 + ui * 3 + vi + 10) % CODE_CHARS.length,
+                });
+              }
+            }
+          }
+        });
+
+        // 2. Green stem
+        const stemSteps = 20;
+        for (let i = 0; i <= stemSteps; i++) {
+          const s = i / stemSteps;
+          const sy = s * roseBaseR * 1.75;
+          const sx = Math.sin(s * Math.PI) * roseBaseR * 0.06;
+          for (let w = -1; w <= 1; w++) {
+            roseParts.push({
+              kind: 'stem',
+              ox: sx + w * 2.6,
+              oy: sy,
+              oz: (w === 0 ? 2 : 0),
+              shade: w === 0 ? 44 : 32,
+              charIdx: (i * 5 + w + 3) % CODE_CHARS.length,
+            });
+          }
         }
+
+        // 3. Green leaves (left & right)
+        const leafConfigs = [
+          { yRatio: 0.72, dir: -1, angleY: -0.35, size: 0.56 },
+          { yRatio: 1.08, dir: 1, angleY: 0.4, size: 0.64 },
+        ];
+        leafConfigs.forEach((lc, li) => {
+          const attachY = roseBaseR * lc.yRatio;
+          for (let lu = 1; lu <= 6; lu++) {
+            const u = lu / 6;
+            const halfW = Math.sin(u * Math.PI) * 0.42;
+            const span = Math.round(halfW * 5);
+            for (let lv = -span; lv <= span; lv++) {
+              const v = span === 0 ? 0 : lv / 2.5;
+              const lx = lc.dir * u * roseBaseR * lc.size;
+              const ly = attachY - u * roseBaseR * 0.22 + Math.abs(v) * 6;
+              const lz = v * roseBaseR * 0.22 + Math.sin(lc.angleY) * lx * 0.35;
+              roseParts.push({
+                kind: 'leaf',
+                ox: lx,
+                oy: ly,
+                oz: lz,
+                shade: lv === 0 ? 46 : 36,
+                charIdx: (li * 11 + lu * 4 + lv + 9) % CODE_CHARS.length,
+              });
+            }
+          }
+        });
       }
 
       // 3D Text sampling via offscreen canvas
@@ -635,46 +695,76 @@
         const projFov = 680;
         const charStep = Math.floor(t * 6);
 
-        // 4A. Pre-unlock spinning 3D ASCII Orb
+        // 4A. Pre-unlock 3D Blooming Code Rose
         if (!unlocked) {
-          orbPulse *= 0.92;
-          const spinSpeed = 0.7 + taps * 0.45;
-          const orbAngleY = t * spinSpeed;
-          const orbAngleX = Math.sin(t * 0.8) * 0.35;
-          const cosOY = Math.cos(orbAngleY), sinOY = Math.sin(orbAngleY);
-          const cosOX = Math.cos(orbAngleX), sinOX = Math.sin(orbAngleX);
-          const expand = 1 + orbPulse * 0.28 + taps * 0.04;
-          const orbCenterY = H * 0.43;
+          orbPulse *= 0.90;
+          const targetBloom = Math.min(1, taps / (REQUIRED_TAPS - 1));
+          bloom += (targetBloom - bloom) * 0.08;
 
-          ctx.font = `bold ${W < 600 ? 11 : 12}px ui-monospace, monospace`;
-          for (let i = 0; i < orbPoints.length; i++) {
-            const p = orbPoints[i];
-            const x0 = p.ox * expand;
-            const y0 = p.oy * expand;
-            const z0 = p.oz * expand;
+          const roseAngleY = t * (0.45 + taps * 0.14);
+          const roseTiltX = 0.34 + Math.sin(t * 0.65) * 0.07;
+          const cosRY = Math.cos(roseAngleY), sinRY = Math.sin(roseAngleY);
+          const cosRX = Math.cos(roseTiltX), sinRX = Math.sin(roseTiltX);
+          const expand = 1 + orbPulse * 0.12;
+          const roseCenterY = H * 0.39;
 
-            const x1 = x0 * cosOY - z0 * sinOY;
-            const z1 = x0 * sinOY + z0 * cosOY;
-            const y2 = y0 * cosOX - z1 * sinOX;
-            const z2 = y0 * sinOX + z1 * cosOX;
+          const projected = [];
+          for (let i = 0; i < roseParts.length; i++) {
+            const pt = roseParts[i];
+            let x0, y0, z0, hue, sat, light;
+
+            if (pt.kind === 'petal') {
+              const flare = (0.20 + pt.layer * 0.23) * (0.28 + 0.92 * bloom);
+              const r = roseBaseR * (0.20 + pt.u * flare) * expand;
+              const curl = pt.u > 0.72 ? (pt.u - 0.72) * 0.45 * bloom : 0;
+              const theta = pt.baseAngle + pt.v * (0.34 + 0.12 * bloom) / (0.65 + pt.layer * 0.22);
+
+              x0 = Math.cos(theta) * (r + curl * roseBaseR * 0.22);
+              z0 = Math.sin(theta) * (r + curl * roseBaseR * 0.22);
+              // Pointing upward (-Y), cupping slightly with v^2
+              y0 = -roseBaseR * (0.88 * pt.u * Math.cos(flare * 0.58) - 0.06 * pt.layer - pt.v * pt.v * 0.08);
+
+              hue = 334 + pt.layer * 2;
+              sat = 92;
+              light = 44 + pt.layer * 5 + pt.u * 14 + orbPulse * 14;
+            } else {
+              x0 = pt.ox * expand;
+              y0 = pt.oy * expand;
+              z0 = pt.oz * expand;
+              hue = 142;
+              sat = 64;
+              light = pt.shade + orbPulse * 8;
+            }
+
+            // Rotate Y then X
+            const x1 = x0 * cosRY - z0 * sinRY;
+            const z1 = x0 * sinRY + z0 * cosRY;
+            const y2 = y0 * cosRX - z1 * sinRX;
+            const z2 = y0 * sinRX + z1 * cosRX;
 
             const scale = projFov / (projFov + z2);
-            const px = cx + x1 * scale;
-            const py = orbCenterY + y2 * scale;
-
-            const depthAlpha = Math.max(0.25, Math.min(1, 0.75 - z2 * 0.004));
-            ctx.globalAlpha = depthAlpha;
-            const hue = 330 + Math.sin(t * 2 + i * 0.05) * 14;
-            const light = 54 + Math.min(20, taps * 4) + orbPulse * 18;
-            ctx.fillStyle = `hsl(${hue}, 92%, ${light}%)`;
-            ctx.fillText(CODE_CHARS[(p.charIdx + charStep) % CODE_CHARS.length], px, py);
+            projected.push({
+              px: cx + x1 * scale,
+              py: roseCenterY + y2 * scale,
+              z2,
+              hue,
+              sat,
+              light,
+              ch: CODE_CHARS[(pt.charIdx + (i % 9 === 0 ? charStep : 0)) % CODE_CHARS.length],
+            });
           }
 
-          // Center "?" or "2027" teaser inside the orb
-          ctx.globalAlpha = 0.75 + orbPulse * 0.25;
-          ctx.fillStyle = '#ff85b3';
-          ctx.font = `bold ${W < 600 ? 18 : 22}px ui-monospace, monospace`;
-          ctx.fillText(taps === 0 ? '2027' : `${REQUIRED_TAPS - taps}`, cx, orbCenterY);
+          // Back-to-front depth sort for clean 3D petal overlap
+          projected.sort((a, b) => b.z2 - a.z2);
+
+          ctx.font = `bold ${W < 600 ? 9.5 : 11}px ui-monospace, monospace`;
+          for (let i = 0; i < projected.length; i++) {
+            const pr = projected[i];
+            const depthAlpha = Math.max(0.32, Math.min(1, 0.85 - pr.z2 * 0.0035));
+            ctx.globalAlpha = depthAlpha;
+            ctx.fillStyle = `hsl(${pr.hue}, ${pr.sat}%, ${Math.min(82, pr.light)}%)`;
+            ctx.fillText(pr.ch, pr.px, pr.py);
+          }
         }
 
         // 4B. Unlocked 3D ASCII / Code-art "HAPPY NEW YEAR 2027" (Slow Wave Reveal)
