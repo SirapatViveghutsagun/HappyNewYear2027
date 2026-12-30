@@ -677,9 +677,9 @@
           ctx.fillText(taps === 0 ? '2027' : `${REQUIRED_TAPS - taps}`, cx, orbCenterY);
         }
 
-        // 4B. Unlocked 3D ASCII / Code-art "HAPPY NEW YEAR 2027" (Wave Reveal)
+        // 4B. Unlocked 3D ASCII / Code-art "HAPPY NEW YEAR 2027" (Slow Wave Reveal)
         if (unlocked) {
-          revealProgress = Math.min(1, revealProgress + 0.0095);
+          revealProgress = Math.min(1, revealProgress + 0.0042);
 
           const cosY = Math.cos(tiltY), sinY = Math.sin(tiltY);
           const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
@@ -688,7 +688,7 @@
 
           for (let i = 0; i < textPoints.length; i++) {
             const p = textPoints[i];
-            const localP = Math.max(0, Math.min(1, (revealProgress - p.revealDelay) / 0.22));
+            const localP = Math.max(0, Math.min(1, (revealProgress - p.revealDelay) / 0.26));
             if (localP <= 0) continue;
 
             const ease = 1 - Math.pow(1 - localP, 3);
