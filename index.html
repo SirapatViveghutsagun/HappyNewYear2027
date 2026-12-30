@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Happy New Year 2027</title>
   <style>
     :root {
       --bg: #050508;
-      --fg: #d4d4d8;
-      --muted: #6b7280;
-      --gold: #ffd166;
+      --fg: #e4e4e7;
+      --pink: #ff4d8d;
+      --pink-deep: #e11d74;
     }
 
     * {
@@ -20,22 +20,78 @@
 
     html, body {
       width: 100%;
-      height: 100%;
+      height: 100dvh;
       background: var(--bg);
       color: var(--fg);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
       overflow: hidden;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
+      touch-action: manipulation;
     }
 
     #stage {
       position: fixed;
       inset: 0;
       width: 100%;
-      height: 100%;
+      height: 100dvh;
       display: block;
       cursor: pointer;
+    }
+
+    /* Interactive tap-to-unlock prompt */
+    .unlock-ui {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(90px, 18dvh, 160px);
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+      z-index: 15;
+      width: min(88vw, 380px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .unlock-ui.done {
+      opacity: 0;
+      transform: translateX(-50%) translateY(16px);
+    }
+
+    .unlock-msg {
+      font-size: clamp(13px, 3.6vw, 16px);
+      color: #ff85b3;
+      letter-spacing: 0.04em;
+      margin-bottom: 12px;
+      text-shadow: 0 0 14px rgba(255, 77, 141, 0.45);
+    }
+
+    .tap-dots {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .tap-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 77, 141, 0.65);
+      background: transparent;
+      transition: background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .tap-dot.filled {
+      background: #ff4d8d;
+      border-color: #ff85b3;
+      transform: scale(1.25);
+      box-shadow: 0 0 12px rgba(255, 77, 141, 0.85);
+    }
+
+    .tap-count {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.42);
+      letter-spacing: 0.08em;
     }
 
     /* Bottom code panel inspired by kinet.dev style */
@@ -44,16 +100,16 @@
       left: 0;
       right: 0;
       bottom: 0;
-      padding: 14px 18px 16px;
-      background: linear-gradient(to top, rgba(5, 5, 8, 0.96) 55%, rgba(5, 5, 8, 0.72) 85%, transparent);
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, rgba(5, 5, 8, 0.97) 58%, rgba(5, 5, 8, 0.78) 86%, transparent);
       pointer-events: none;
-      transition: opacity 0.35s ease, transform 0.35s ease;
+      transition: opacity 0.6s ease, transform 0.6s ease;
       z-index: 10;
     }
 
     .code-overlay.hidden {
       opacity: 0;
-      transform: translateY(16px);
+      transform: translateY(18px);
     }
 
     .code-header {
@@ -61,8 +117,8 @@
       align-items: center;
       justify-content: space-between;
       max-width: 680px;
-      margin: 0 auto 8px;
-      font-size: 12px;
+      margin: 0 auto 6px;
+      font-size: clamp(10px, 2.6vw, 12px);
       color: #a1a1aa;
       letter-spacing: 0.04em;
     }
@@ -70,63 +126,74 @@
     .code-block {
       max-width: 680px;
       margin: 0 auto;
-      font-size: clamp(9.5px, 2.1vw, 12px);
-      line-height: 1.48;
+      font-size: clamp(8.5px, 2.15vw, 11.5px);
+      line-height: 1.46;
       white-space: pre;
       overflow: hidden;
       color: #9ca3af;
-      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, #000 22%, #000 82%, rgba(0,0,0,0.35) 100%);
-      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, #000 22%, #000 82%, rgba(0,0,0,0.35) 100%);
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, #000 22%, #000 84%, rgba(0,0,0,0.35) 100%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45) 0%, #000 22%, #000 84%, rgba(0,0,0,0.35) 100%);
     }
 
-    .ln { color: #3f3f46; display: inline-block; width: 32px; }
+    .ln { color: #3f3f46; display: inline-block; width: 28px; }
     .kw { color: #c084fc; }
     .fn { color: #60a5fa; }
-    .str { color: #fbbf24; }
+    .str { color: #fb7185; }
     .num { color: #f472b6; }
     .op { color: #94a3b8; }
-    .cm { color: #52525b; }
 
     /* Subtle top-right controls */
     .controls {
       position: fixed;
-      top: 14px;
+      top: calc(12px + env(safe-area-inset-top));
       right: 14px;
       display: flex;
       gap: 8px;
       z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    .controls.visible {
+      opacity: 1;
+      pointer-events: auto;
     }
 
     .btn {
       background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #cbd5e1;
+      border: 1px solid rgba(255, 77, 141, 0.28);
+      color: #f4f4f5;
       font-family: inherit;
       font-size: 11px;
-      padding: 6px 10px;
+      padding: 6px 11px;
       border-radius: 999px;
       cursor: pointer;
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      transition: background 0.2s, border-color 0.2s, color 0.2s;
+      transition: background 0.2s, border-color 0.2s;
     }
 
     .btn:hover {
-      background: rgba(255, 255, 255, 0.12);
-      border-color: rgba(255, 209, 102, 0.45);
-      color: #fff;
+      background: rgba(255, 77, 141, 0.16);
+      border-color: rgba(255, 77, 141, 0.65);
     }
 
     .hint {
       position: fixed;
-      top: 16px;
+      top: calc(16px + env(safe-area-inset-top));
       left: 16px;
       font-size: 11px;
-      color: rgba(255, 255, 255, 0.35);
+      color: rgba(255, 133, 179, 0.5);
       letter-spacing: 0.04em;
       pointer-events: none;
       z-index: 20;
+      opacity: 0;
       transition: opacity 0.6s ease;
+    }
+
+    .hint.visible {
+      opacity: 1;
     }
   </style>
 </head>
@@ -135,11 +202,23 @@
 
   <div class="hint" id="hint">tap anywhere for fireworks</div>
 
-  <div class="controls">
+  <div class="controls" id="controls">
     <button class="btn" id="toggleCodeBtn" type="button">Code: ON</button>
   </div>
 
-  <div class="code-overlay" id="codeOverlay">
+  <div class="unlock-ui" id="unlockUi">
+    <div class="unlock-msg" id="unlockMsg">Tap to unwrap 2027 ✨</div>
+    <div class="tap-dots" id="tapDots">
+      <span class="tap-dot"></span>
+      <span class="tap-dot"></span>
+      <span class="tap-dot"></span>
+      <span class="tap-dot"></span>
+      <span class="tap-dot"></span>
+    </div>
+    <div class="tap-count" id="tapCount">0 / 5</div>
+  </div>
+
+  <div class="code-overlay hidden" id="codeOverlay">
     <div class="code-header">
       <span>new_year_2027.py</span>
       <span id="fpsLabel">60 fps</span>
@@ -154,8 +233,28 @@
       const codeOverlay = document.getElementById('codeOverlay');
       const codeBlock = document.getElementById('codeBlock');
       const toggleCodeBtn = document.getElementById('toggleCodeBtn');
+      const controlsEl = document.getElementById('controls');
       const fpsLabel = document.getElementById('fpsLabel');
       const hintEl = document.getElementById('hint');
+      const unlockUi = document.getElementById('unlockUi');
+      const unlockMsg = document.getElementById('unlockMsg');
+      const tapCountEl = document.getElementById('tapCount');
+      const tapDots = Array.from(document.querySelectorAll('#tapDots .tap-dot'));
+
+      // Tap-to-unlock state
+      const REQUIRED_TAPS = 5;
+      let taps = 0;
+      let unlocked = false;
+      let revealProgress = 0; // 0 -> 1 after unlock
+      let orbPulse = 0;
+
+      const TAP_PROMPTS = [
+        'Tap to unwrap 2027 ✨',
+        'Keep tapping... something is charging',
+        'Getting closer... tap again!',
+        'Almost ready — two more taps',
+        'One last tap to open 🎆',
+      ];
 
       // Toggle code overlay
       let showCode = true;
@@ -171,18 +270,18 @@
         [2026, `<span class="kw">with</span> mp.<span class="fn">Pool</span>(processes=workers) <span class="kw">as</span> pool:`],
         [2027, `    <span class="kw">for</span> idx, frame <span class="kw">in</span> <span class="fn">enumerate</span>(pool.<span class="fn">imap</span>(render_ascii_3d, range(TOTAL_FRAMES))):`],
         [2028, `        wish <span class="op">=</span> <span class="str">"Happy New Year 2027"</span>`],
-        [2029, `        burst <span class="op">=</span> <span class="fn">spawn_firework_3d</span>(palette<span class="op">=</span>[<span class="str">"#ffd166"</span>, <span class="str">"#ff5e7e"</span>, <span class="str">"#64dfdf"</span>])`],
+        [2029, `        hope <span class="op">=</span> <span class="str">"May this year treat you gently"</span>`],
         [2030, `        <span class="kw">for</span> p <span class="kw">in</span> <span class="fn">project_points</span>(wish, tilt_x, tilt_y, z_depth):`],
         [2031, `            glyph <span class="op">=</span> CODE_TOKENS[(p.idx <span class="op">+</span> idx) <span class="op">%</span> <span class="fn">len</span>(CODE_TOKENS)]`],
-        [2032, `            canvas.<span class="fn">draw_char</span>(p.x, p.y, glyph, rgb<span class="op">=</span>p.shade)`],
-        [2033, `        <span class="fn">print</span>(<span class="str">f"Frame {idx+1:3d} | Wishing you joy, health &amp; bright days ahead"</span>)`],
+        [2032, `            canvas.<span class="fn">draw_char</span>(p.x, p.y, glyph, rgb<span class="op">=</span><span class="str">"#ff4d8d"</span>)`],
+        [2033, `        <span class="fn">print</span>(<span class="str">f"Frame {idx+1:3d} | Wishing you joy &amp; bright days ahead"</span>)`],
       ];
 
       codeBlock.innerHTML = codeLines
         .map(([num, html]) => `<span class="ln">${num}</span> ${html}`)
         .join('\n');
 
-      // Resize handling
+      // Resize handling (iPhone 12-17, iPad, Desktop)
       let W = 0, H = 0, DPR = 1;
       function resize() {
         DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -192,26 +291,47 @@
         canvas.height = Math.floor(H * DPR);
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         rebuildTextTargets();
+        rebuildOrbPoints();
       }
 
-      // Code characters used to build the 3D text and fireworks
+      // Code characters used to build the 3D text, orb, and fireworks
       const CODE_CHARS = 'defwish2027*+#@=<>(){}[]:;.,joyhope'.split('');
-      const ASCII_RAMP = ' .:-=+*#%@';
 
-      // Palettes for fireworks
+      // Rich pink & rose-gold palettes for fireworks
       const PALETTES = [
-        ['#ffd166', '#ffe8a3', '#ff9f1c', '#ffffff'], // Champagne Gold
-        ['#ff5e7e', '#ff8fab', '#ffd166', '#fff0f3'], // Rose & Gold
-        ['#64dfdf', '#80ffdb', '#ffd166', '#e0fbfc'], // Cyan & Starlight
-        ['#c77dff', '#e0aaff', '#ff9ebb', '#ffffff'], // Violet & Pink
+        ['#ff4d8d', '#ff75a0', '#ff1e70', '#ffd1e3'], // Rich Pink
+        ['#f72585', '#ff4d8d', '#ffd166', '#ffe5ec'], // Magenta & Gold
+        ['#ff5e7e', '#ff85a1', '#ffb3c6', '#fff0f3'], // Deep Rose
+        ['#e056fd', '#ff4d8d', '#ff9ebb', '#ffffff'], // Orchid Pink
       ];
+
+      // 3D Orb points (shown before unlock)
+      let orbPoints = [];
+      function rebuildOrbPoints() {
+        const count = W < 600 ? 150 : 210;
+        const radius = Math.min(W, H) * (W < 600 ? 0.19 : 0.16);
+        orbPoints = [];
+        for (let i = 0; i < count; i++) {
+          // Fibonacci sphere distribution
+          const phi = Math.acos(1 - 2 * (i + 0.5) / count);
+          const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+          orbPoints.push({
+            ox: Math.sin(phi) * Math.cos(theta) * radius,
+            oy: Math.sin(phi) * Math.sin(theta) * radius,
+            oz: Math.cos(phi) * radius,
+            charIdx: i % CODE_CHARS.length,
+          });
+        }
+      }
 
       // 3D Text sampling via offscreen canvas
       let textPoints = [];
+      let subtitleY = 0;
+
       function sampleTextPoints(lines, fontSize, yCenterRatio) {
         const off = document.createElement('canvas');
         const octx = off.getContext('2d');
-        const maxWidth = Math.min(W * 0.9, 900);
+        const maxWidth = Math.min(W * 0.92, 920);
         off.width = Math.ceil(maxWidth);
         off.height = Math.ceil(fontSize * (lines.length * 1.45 + 0.6));
 
@@ -229,7 +349,8 @@
         });
 
         const img = octx.getImageData(0, 0, off.width, off.height).data;
-        const step = Math.max(4, Math.round(fontSize / 15));
+        // Slightly denser sampling on mobile for crisp readability
+        const step = W < 600 ? Math.max(3, Math.round(fontSize / 14)) : Math.max(4, Math.round(fontSize / 15));
         const pts = [];
 
         for (let y = 0; y < off.height; y += step) {
@@ -237,14 +358,16 @@
             const idx = (y * off.width + x) * 4;
             const lum = img[idx];
             if (lum > 90) {
-              // Create subtle 3D depth layers for thickness
               const layers = 2;
               for (let l = 0; l < layers; l++) {
                 pts.push({
                   ox: x - off.width / 2,
                   oy: y - off.height / 2 + (yCenterRatio - 0.5) * H,
                   oz: (l - 0.5) * 14,
-                  lum: lum / 255,
+                  // Random scatter start position for unlock burst
+                  sx: (Math.random() - 0.5) * W * 0.9,
+                  sy: (Math.random() - 0.5) * H * 0.7,
+                  sz: (Math.random() - 0.5) * 260,
                   charIdx: (x * 7 + y * 13 + l * 5) % CODE_CHARS.length,
                   phase: Math.random() * Math.PI * 2,
                 });
@@ -255,24 +378,44 @@
         return pts;
       }
 
-      let subtitleY = 0;
       function rebuildTextTargets() {
-        const isNarrow = W < 600;
-        const mainSize = isNarrow ? Math.max(36, Math.min(58, W * 0.125)) : Math.max(54, Math.min(84, W * 0.085));
-        const yearSize = mainSize * 1.25;
+        const isPhone = W < 520;
+        const isTablet = W >= 520 && W < 1024;
 
-        const topLines = isNarrow ? ['HAPPY', 'NEW YEAR'] : ['HAPPY NEW YEAR'];
-        const topPts = sampleTextPoints(topLines, mainSize, isNarrow ? 0.30 : 0.33);
-        const yearPts = sampleTextPoints(['2027'], yearSize, isNarrow ? 0.51 : 0.49);
+        let mainSize, yearSize, topYRatio, yearYRatio;
+        if (isPhone) {
+          // Tuned for iPhone 12-17 (390-430px wide) leaving room for bottom code panel
+          mainSize = Math.max(38, Math.min(50, W * 0.115));
+          yearSize = mainSize * 1.28;
+          topYRatio = 0.28;
+          yearYRatio = 0.49;
+          subtitleY = H * 0.60;
+        } else if (isTablet) {
+          // Tuned for iPad portrait & landscape
+          mainSize = Math.max(48, Math.min(68, W * 0.082));
+          yearSize = mainSize * 1.25;
+          topYRatio = 0.31;
+          yearYRatio = 0.48;
+          subtitleY = H * 0.60;
+        } else {
+          mainSize = Math.max(58, Math.min(84, W * 0.075));
+          yearSize = mainSize * 1.25;
+          topYRatio = 0.32;
+          yearYRatio = 0.49;
+          subtitleY = H * 0.62;
+        }
+
+        const topLines = isPhone ? ['HAPPY', 'NEW YEAR'] : ['HAPPY NEW YEAR'];
+        const topPts = sampleTextPoints(topLines, mainSize, topYRatio);
+        const yearPts = sampleTextPoints(['2027'], yearSize, yearYRatio);
 
         topPts.forEach(p => { p.group = 'greeting'; });
         yearPts.forEach(p => { p.group = 'year'; });
 
         textPoints = topPts.concat(yearPts);
-        subtitleY = isNarrow ? H * 0.63 : H * 0.62;
       }
 
-      // Ambient background stars / embers
+      // Ambient background stars / drifting pink & silver embers
       const stars = Array.from({ length: 85 }, () => ({
         x: Math.random(),
         y: Math.random(),
@@ -280,7 +423,7 @@
         speed: 0.00015 + Math.random() * 0.00035,
         phase: Math.random() * Math.PI * 2,
         char: CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)],
-        color: Math.random() < 0.7 ? '#ffd166' : '#94a3b8',
+        color: Math.random() < 0.65 ? '#ff5e99' : '#94a3b8',
       }));
 
       // 3D Fireworks
@@ -290,7 +433,7 @@
       function launchRocket(targetX, targetY) {
         const x = targetX !== undefined ? targetX : (W * (0.18 + Math.random() * 0.64));
         const y = H * 0.85;
-        const destY = targetY !== undefined ? targetY : (H * (0.14 + Math.random() * 0.34));
+        const destY = targetY !== undefined ? targetY : (H * (0.14 + Math.random() * 0.32));
         const palette = PALETTES[Math.floor(Math.random() * PALETTES.length)];
         rockets.push({
           x,
@@ -303,11 +446,11 @@
         });
       }
 
-      function explodeRocket(r) {
-        const count = W < 600 ? 75 : 110;
-        const baseSpeed = W < 600 ? 3.2 : 4.4;
+      function explodeAt(x, y, countOverride, speedOverride) {
+        const palette = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+        const count = countOverride || (W < 600 ? 75 : 110);
+        const baseSpeed = speedOverride || (W < 600 ? 3.2 : 4.4);
         for (let i = 0; i < count; i++) {
-          // Uniform spherical 3D distribution
           const u = Math.random();
           const v = Math.random();
           const theta = 2 * Math.PI * u;
@@ -315,49 +458,73 @@
           const speed = baseSpeed * (0.45 + Math.random() * 0.75);
 
           sparks.push({
-            x: r.x,
-            y: r.y,
+            x,
+            y,
             z: 0,
             vx: Math.sin(phi) * Math.cos(theta) * speed,
             vy: Math.sin(phi) * Math.sin(theta) * speed,
             vz: Math.cos(phi) * speed,
             life: 1,
             decay: 0.011 + Math.random() * 0.012,
-            color: r.palette[Math.floor(Math.random() * r.palette.length)],
+            color: palette[Math.floor(Math.random() * palette.length)],
             char: CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)],
             size: 10 + Math.random() * 5,
           });
         }
       }
 
-      // Pointer interaction (gentle 3D tilt + tap to launch firework)
-      let pointerX = 0, pointerY = 0;
+      // Pointer interaction
       let targetTiltX = 0, targetTiltY = 0;
       let tiltX = 0, tiltY = 0;
 
       window.addEventListener('pointermove', (e) => {
-        pointerX = (e.clientX / W - 0.5) * 2;
-        pointerY = (e.clientY / H - 0.5) * 2;
-        targetTiltY = pointerX * 0.28;
-        targetTiltX = -pointerY * 0.18;
+        const px = (e.clientX / W - 0.5) * 2;
+        const py = (e.clientY / H - 0.5) * 2;
+        targetTiltY = px * 0.26;
+        targetTiltX = -py * 0.16;
       });
 
       canvas.addEventListener('pointerdown', (e) => {
-        hintEl.style.opacity = '0';
-        launchRocket(e.clientX, e.clientY);
+        if (!unlocked) {
+          taps++;
+          orbPulse = 1.0;
+
+          if (taps <= REQUIRED_TAPS) {
+            tapDots[taps - 1].classList.add('filled');
+            tapCountEl.textContent = `${taps} / ${REQUIRED_TAPS}`;
+          }
+
+          if (taps < REQUIRED_TAPS) {
+            unlockMsg.textContent = TAP_PROMPTS[taps];
+            explodeAt(e.clientX, e.clientY, 36 + taps * 10, 2.8 + taps * 0.35);
+          } else {
+            // Grand unlock!
+            unlocked = true;
+            unlockUi.classList.add('done');
+            codeOverlay.classList.remove('hidden');
+            controlsEl.classList.add('visible');
+            hintEl.classList.add('visible');
+
+            // Celebratory multi-burst
+            explodeAt(W * 0.5, H * 0.42, 140, 5.2);
+            setTimeout(() => launchRocket(W * 0.24, H * 0.20), 180);
+            setTimeout(() => launchRocket(W * 0.76, H * 0.22), 380);
+            setTimeout(() => launchRocket(W * 0.50, H * 0.16), 620);
+          }
+        } else {
+          hintEl.style.opacity = '0';
+          launchRocket(e.clientX, e.clientY);
+        }
       });
 
-      // FPS counter
+      // FPS counter & animation loop
       let frames = 0;
       let lastFpsTime = performance.now();
       let lastAutoFire = 0;
       let t = 0;
 
-      // Initial celebratory burst
       window.addEventListener('resize', resize);
       resize();
-      setTimeout(() => launchRocket(W * 0.28, H * 0.22), 200);
-      setTimeout(() => launchRocket(W * 0.72, H * 0.24), 550);
 
       function render(now) {
         requestAnimationFrame(render);
@@ -372,8 +539,8 @@
           lastFpsTime = now;
         }
 
-        // Auto-launch fireworks periodically
-        if (now - lastAutoFire > 1450) {
+        // Auto-launch fireworks once unlocked
+        if (unlocked && now - lastAutoFire > 1450) {
           launchRocket();
           if (Math.random() < 0.35) {
             setTimeout(() => launchRocket(), 260);
@@ -381,17 +548,17 @@
           lastAutoFire = now;
         }
 
-        // Smooth camera tilt (combines subtle auto-sway + pointer)
+        // Smooth camera tilt
         const autoY = Math.sin(t * 0.55) * 0.16;
         const autoX = Math.cos(t * 0.42) * 0.07;
         tiltY += ((autoY + targetTiltY) - tiltY) * 0.06;
         tiltX += ((autoX + targetTiltX) - tiltX) * 0.06;
 
-        // Clear frame with slight trail fade
+        // Clear frame with trail fade
         ctx.fillStyle = 'rgba(5, 5, 8, 0.38)';
         ctx.fillRect(0, 0, W, H);
 
-        // 1. Ambient stars / drifting code embers
+        // 1. Ambient stars / drifting embers
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         for (const s of stars) {
@@ -415,7 +582,7 @@
 
           r.x += r.vx;
           r.y += r.vy;
-          r.vy += 0.11; // gravity
+          r.vy += 0.11;
 
           for (let j = 0; j < r.trail.length; j++) {
             const tp = r.trail[j];
@@ -426,12 +593,12 @@
           }
 
           if (r.vy >= -0.8 || r.y <= r.destY) {
-            explodeRocket(r);
+            explodeAt(r.x, r.y);
             rockets.splice(i, 1);
           }
         }
 
-        // 3. Firework 3D sparks (rendered as code characters)
+        // 3. Firework 3D sparks
         const fov = 420;
         for (let i = sparks.length - 1; i >= 0; i--) {
           const sp = sparks[i];
@@ -439,7 +606,7 @@
           sp.y += sp.vy;
           sp.z += sp.vz;
           sp.vx *= 0.965;
-          sp.vy = sp.vy * 0.965 + 0.055; // gravity
+          sp.vy = sp.vy * 0.965 + 0.055;
           sp.vz *= 0.965;
           sp.life -= sp.decay;
 
@@ -449,71 +616,116 @@
           }
 
           const scale = fov / Math.max(80, fov + sp.z);
-          const sx = sp.x;
-          const sy = sp.y;
           const twinkle = sp.life < 0.35 ? (Math.sin(t * 25 + i) > 0 ? 1 : 0.3) : 1;
 
           ctx.globalAlpha = Math.max(0, sp.life * twinkle);
           ctx.fillStyle = sp.color;
           ctx.font = `bold ${Math.max(8, Math.round(sp.size * scale))}px ui-monospace, monospace`;
-          ctx.fillText(sp.char, sx, sy);
+          ctx.fillText(sp.char, sp.x, sp.y);
         }
 
-        // 4. 3D ASCII / Code-art "HAPPY NEW YEAR 2027"
-        const cosY = Math.cos(tiltY), sinY = Math.sin(tiltY);
-        const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
         const cx = W / 2;
         const cy = H / 2;
         const projFov = 680;
         const charStep = Math.floor(t * 6);
-        const fontSize = W < 600 ? 9 : 11;
-        ctx.font = `bold ${fontSize}px ui-monospace, monospace`;
 
-        for (let i = 0; i < textPoints.length; i++) {
-          const p = textPoints[i];
+        // 4A. Pre-unlock spinning 3D ASCII Orb
+        if (!unlocked) {
+          orbPulse *= 0.92;
+          const spinSpeed = 0.7 + taps * 0.45;
+          const orbAngleY = t * spinSpeed;
+          const orbAngleX = Math.sin(t * 0.8) * 0.35;
+          const cosOY = Math.cos(orbAngleY), sinOY = Math.sin(orbAngleY);
+          const cosOX = Math.cos(orbAngleX), sinOX = Math.sin(orbAngleX);
+          const expand = 1 + orbPulse * 0.28 + taps * 0.04;
+          const orbCenterY = H * 0.43;
 
-          // Gentle floating wave per point
-          const waveZ = Math.sin(t * 1.8 + p.ox * 0.015 + p.phase * 0.2) * 5;
-          const x0 = p.ox;
-          const y0 = p.oy;
-          const z0 = p.oz + waveZ;
+          ctx.font = `bold ${W < 600 ? 11 : 12}px ui-monospace, monospace`;
+          for (let i = 0; i < orbPoints.length; i++) {
+            const p = orbPoints[i];
+            const x0 = p.ox * expand;
+            const y0 = p.oy * expand;
+            const z0 = p.oz * expand;
 
-          // Rotate Y then X
-          const x1 = x0 * cosY - z0 * sinY;
-          const z1 = x0 * sinY + z0 * cosY;
-          const y2 = y0 * cosX - z1 * sinX;
-          const z2 = y0 * sinX + z1 * cosX;
+            const x1 = x0 * cosOY - z0 * sinOY;
+            const z1 = x0 * sinOY + z0 * cosOY;
+            const y2 = y0 * cosOX - z1 * sinOX;
+            const z2 = y0 * sinOX + z1 * cosOX;
 
-          const scale = projFov / (projFov + z2);
-          const px = cx + x1 * scale;
-          const py = cy + y2 * scale;
+            const scale = projFov / (projFov + z2);
+            const px = cx + x1 * scale;
+            const py = orbCenterY + y2 * scale;
 
-          // Depth + shimmer shading
-          const shimmer = 0.72 + 0.28 * Math.sin(t * 2.6 + p.ox * 0.02 + p.oy * 0.02);
-          const depthAlpha = Math.max(0.35, Math.min(1, 0.85 - z2 * 0.008));
-          ctx.globalAlpha = depthAlpha * shimmer;
-
-          if (p.group === 'year') {
-            // Warm gold-to-amber gradient across 2027
-            const hue = 40 + Math.sin(t * 1.2 + p.ox * 0.012) * 12;
-            const light = 62 + Math.sin(t * 2.4 + p.ox * 0.02) * 14;
-            ctx.fillStyle = `hsl(${hue}, 96%, ${light}%)`;
-          } else {
-            // Soft pearl / rose-champagne gradient for HAPPY NEW YEAR
-            const hue = 345 + Math.sin(t * 0.9 + p.ox * 0.008) * 35;
-            const light = 78 + shimmer * 14;
-            ctx.fillStyle = `hsl(${hue}, 85%, ${light}%)`;
+            const depthAlpha = Math.max(0.25, Math.min(1, 0.75 - z2 * 0.004));
+            ctx.globalAlpha = depthAlpha;
+            const hue = 330 + Math.sin(t * 2 + i * 0.05) * 14;
+            const light = 54 + Math.min(20, taps * 4) + orbPulse * 18;
+            ctx.fillStyle = `hsl(${hue}, 92%, ${light}%)`;
+            ctx.fillText(CODE_CHARS[(p.charIdx + charStep) % CODE_CHARS.length], px, py);
           }
 
-          const ch = CODE_CHARS[(p.charIdx + (i % 7 === 0 ? charStep : 0)) % CODE_CHARS.length];
-          ctx.fillText(ch, px, py);
+          // Center "?" or "2027" teaser inside the orb
+          ctx.globalAlpha = 0.75 + orbPulse * 0.25;
+          ctx.fillStyle = '#ff85b3';
+          ctx.font = `bold ${W < 600 ? 18 : 22}px ui-monospace, monospace`;
+          ctx.fillText(taps === 0 ? '2027' : `${REQUIRED_TAPS - taps}`, cx, orbCenterY);
         }
 
-        // 5. Subtle warm subtitle below 2027
-        ctx.globalAlpha = 0.72 + 0.15 * Math.sin(t * 1.5);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = `${W < 600 ? 12 : 14}px ui-monospace, monospace`;
-        ctx.fillText('Wishing you a bright & joyful 2027', cx, subtitleY);
+        // 4B. Unlocked 3D ASCII / Code-art "HAPPY NEW YEAR 2027"
+        if (unlocked) {
+          revealProgress = Math.min(1, revealProgress + 0.028);
+          // Smooth cubic ease-out
+          const ease = 1 - Math.pow(1 - revealProgress, 3);
+
+          const cosY = Math.cos(tiltY), sinY = Math.sin(tiltY);
+          const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
+          const fontSize = W < 520 ? 8.5 : (W < 1024 ? 10 : 11);
+          ctx.font = `bold ${fontSize}px ui-monospace, monospace`;
+
+          for (let i = 0; i < textPoints.length; i++) {
+            const p = textPoints[i];
+            const waveZ = Math.sin(t * 1.8 + p.ox * 0.015 + p.phase * 0.2) * 5;
+
+            // Interpolate from scattered explosion to crisp 3D text
+            const x0 = p.sx + (p.ox - p.sx) * ease;
+            const y0 = p.sy + (p.oy - p.sy) * ease;
+            const z0 = p.sz + ((p.oz + waveZ) - p.sz) * ease;
+
+            const x1 = x0 * cosY - z0 * sinY;
+            const z1 = x0 * sinY + z0 * cosY;
+            const y2 = y0 * cosX - z1 * sinX;
+            const z2 = y0 * sinX + z1 * cosX;
+
+            const scale = projFov / (projFov + z2);
+            const px = cx + x1 * scale;
+            const py = cy + y2 * scale;
+
+            const shimmer = 0.76 + 0.24 * Math.sin(t * 2.6 + p.ox * 0.02 + p.oy * 0.02);
+            const depthAlpha = Math.max(0.38, Math.min(1, 0.88 - z2 * 0.008));
+            ctx.globalAlpha = depthAlpha * shimmer * Math.min(1, revealProgress * 1.6);
+
+            if (p.group === 'year') {
+              // Rich hot-pink / magenta-rose gradient for 2027 (not pale)
+              const hue = 330 + Math.sin(t * 1.2 + p.ox * 0.012) * 14;
+              const light = 58 + Math.sin(t * 2.4 + p.ox * 0.02) * 10;
+              ctx.fillStyle = `hsl(${hue}, 94%, ${light}%)`;
+            } else {
+              // Vibrant rose-pink for HAPPY NEW YEAR (not too light)
+              const hue = 338 + Math.sin(t * 0.9 + p.ox * 0.008) * 16;
+              const light = 62 + shimmer * 8;
+              ctx.fillStyle = `hsl(${hue}, 90%, ${light}%)`;
+            }
+
+            const ch = CODE_CHARS[(p.charIdx + (i % 7 === 0 ? charStep : 0)) % CODE_CHARS.length];
+            ctx.fillText(ch, px, py);
+          }
+
+          // 5. Subtitle below 2027
+          ctx.globalAlpha = (0.76 + 0.14 * Math.sin(t * 1.5)) * ease;
+          ctx.fillStyle = '#f9a8d4';
+          ctx.font = `${W < 600 ? 12 : 14}px ui-monospace, monospace`;
+          ctx.fillText('Wishing you a bright & joyful 2027', cx, subtitleY);
+        }
 
         ctx.globalAlpha = 1;
       }
